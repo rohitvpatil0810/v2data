@@ -9,10 +9,13 @@ import com.rohitvpatil0810.v2data.common.api.responses.SuccessResponse;
 import com.rohitvpatil0810.v2data.modules.auth.dto.LoginRequest;
 import com.rohitvpatil0810.v2data.modules.auth.dto.LoginResponse;
 import com.rohitvpatil0810.v2data.modules.auth.dto.RefreshTokenRequest;
+import com.rohitvpatil0810.v2data.modules.auth.dto.ForgotPasswordRequest;
 import com.rohitvpatil0810.v2data.modules.auth.dto.RegistrationRequest;
+import com.rohitvpatil0810.v2data.modules.auth.dto.ResetPasswordRequest;
 import com.rohitvpatil0810.v2data.modules.auth.dto.VerifySetPasswordRequest;
 import com.rohitvpatil0810.v2data.modules.auth.service.AuthService;
 import com.rohitvpatil0810.v2data.modules.auth.service.EmailVerificationService;
+import com.rohitvpatil0810.v2data.modules.auth.service.PasswordResetService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -26,6 +29,7 @@ public class AuthController {
 
     private final AuthService authService;
     private final EmailVerificationService emailVerificationService;
+    private final PasswordResetService passwordResetService;
 
 
     @PostMapping("/register")
@@ -47,6 +51,27 @@ public class AuthController {
         emailVerificationService.setPasswordAfterVerification(request.getToken(), request.getPassword());
 
         return new SuccessResponse<>("Email verified and password set successfully");
+    }
+
+    @PostMapping("/forgot-password")
+    ApiResponse forgotPassword(@RequestBody @Valid ForgotPasswordRequest request) {
+        passwordResetService.requestPasswordReset(request.getEmail());
+
+        return new SuccessResponse<>("If an account exists for that email, you will receive a password reset link shortly.");
+    }
+
+    @GetMapping("/reset-password")
+    ApiResponse validateResetToken(@RequestParam @Valid String token) throws BadRequestException {
+        passwordResetService.validateResetToken(token);
+
+        return new SuccessResponse<>("Password reset token is valid");
+    }
+
+    @PostMapping("/reset-password/set-password")
+    ApiResponse setPasswordAfterReset(@RequestBody @Valid ResetPasswordRequest request) throws BadRequestException {
+        passwordResetService.setPasswordAfterReset(request.getToken(), request.getPassword());
+
+        return new SuccessResponse<>("Password reset successfully");
     }
 
     @PostMapping("/login")
