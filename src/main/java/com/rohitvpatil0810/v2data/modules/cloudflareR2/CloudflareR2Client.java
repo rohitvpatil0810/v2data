@@ -19,9 +19,7 @@ import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.net.URI;
 import java.net.URL;
 import java.nio.file.Files;
@@ -87,7 +85,8 @@ public class CloudflareR2Client {
                 .key(file.getName())
                 .build();
 
-        RequestBody requestBody = RequestBody.fromInputStream(new FileInputStream(file), file.length());
+        // File-backed body: the SDK can reopen the file if it retries the request.
+        RequestBody requestBody = RequestBody.fromFile(file);
 
         PutObjectResponse response = this.s3Client.putObject(putObjectRequest, requestBody);
         return response.toString();
@@ -131,9 +130,9 @@ public class CloudflareR2Client {
                 .contentType(contentType)
                 .build();
 
-        try (InputStream inputStream = Files.newInputStream(file)) {
-            s3Client.putObject(putObjectRequest, RequestBody.fromInputStream(inputStream, Files.size(file)));
-        }
+        // File-backed body: the SDK can reopen the file if it retries the request
+        // (a plain InputStream body fails retries with "does not support mark/reset").
+        s3Client.putObject(putObjectRequest, RequestBody.fromFile(file.toFile()));
     }
 
     public String generateSignedUrl(String key) {
