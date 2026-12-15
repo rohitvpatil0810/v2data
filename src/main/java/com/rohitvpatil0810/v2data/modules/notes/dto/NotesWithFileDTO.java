@@ -18,6 +18,7 @@ public class NotesWithFileDTO {
     private Long fileId;
     private String originalFilename;
     private String title;
+    private String detectedLanguage;
 
     public NotesWithFileDTO(Long id,
                             String notes,
@@ -27,7 +28,8 @@ public class NotesWithFileDTO {
                             Instant createdAt,
                             Long fileId,
                             String originalFilename,
-                            String title) {
+                            String title,
+                            String detectedLanguage) {
         this.id = id;
         this.notes = notes;
         this.transcription = transcription;
@@ -37,5 +39,6 @@ public class NotesWithFileDTO {
         this.fileId = fileId;
         this.originalFilename = originalFilename;
         this.title = title;
+        this.detectedLanguage = detectedLanguage;
     }
 }

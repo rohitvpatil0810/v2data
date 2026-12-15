@@ -1,12 +1,16 @@
 package com.rohitvpatil0810.v2data.modules.v2DataTranscriber.service;
 
+import com.rohitvpatil0810.v2data.modules.notes.service.AudioSegmentationService;
 import com.rohitvpatil0810.v2data.modules.v2DataTranscriber.V2DataTranscriberConfigProperties;
 import com.rohitvpatil0810.v2data.modules.v2DataTranscriber.dto.V2DataTranscriberRequestBody;
 import com.rohitvpatil0810.v2data.modules.v2DataTranscriber.dto.V2DataTranscriberResponseBody;
+import com.rohitvpatil0810.v2data.modules.v2DataTranscriber.dto.V2DataTranscriberSegmentsRequestBody;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.core.publisher.Mono;
+
+import java.util.List;
 
 @Slf4j
 @Service
@@ -25,10 +29,33 @@ public class V2DataTranscriber {
                 .audioUrl(fileURL)
                 .build();
 
+        return postTranscriptionRequest(v2DataTranscriberRequestBody);
+    }
+
+    public V2DataTranscriberResponseBody transcribeSegments(AudioSegmentationService.SegmentationResult segmentation) {
+        List<V2DataTranscriberSegmentsRequestBody.SegmentInput> segments = segmentation.segments().stream()
+                .map(segment -> V2DataTranscriberSegmentsRequestBody.SegmentInput.builder()
+                        .index(segment.index())
+                        .url(segment.signedUrl())
+                        .startOffsetMs(segment.startOffsetMs())
+                        .durationMs(segment.durationMs())
+                        .build())
+                .toList();
+
+        V2DataTranscriberSegmentsRequestBody requestBody = V2DataTranscriberSegmentsRequestBody.builder()
+                .segments(segments)
+                .sampleRate(segmentation.sampleRate())
+                .channels(segmentation.channels())
+                .build();
+
+        return postTranscriptionRequest(requestBody);
+    }
+
+    private V2DataTranscriberResponseBody postTranscriptionRequest(Object requestBody) {
         return webClient.post()
                 .uri(v2DataTranscriberConfigProperties.apiURL())
                 .header("X-API-KEY", v2DataTranscriberConfigProperties.apiToken())
-                .bodyValue(v2DataTranscriberRequestBody)
+                .bodyValue(requestBody)
                 .retrieve()
                 .onStatus(
                         status -> status.is4xxClientError() || status.is5xxServerError(),

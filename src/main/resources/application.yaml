@@ -60,6 +60,16 @@ server:
 app:
   frontend-base-url: ${FRONTEND_BASE_URL:http://localhost:3000}
 
+audio-segmentation:
+  enabled: ${AUDIO_SEGMENTATION_ENABLED:false}
+  segment-duration-seconds: ${AUDIO_SEGMENTATION_SEGMENT_DURATION_SECONDS:30}
+  sample-rate: ${AUDIO_SEGMENTATION_SAMPLE_RATE:16000}
+  channels: ${AUDIO_SEGMENTATION_CHANNELS:1}
+  ffmpeg-binary: ${FFMPEG_BINARY:ffmpeg}
+  ffprobe-binary: ${FFPROBE_BINARY:ffprobe}
+  temp-prefix: ${AUDIO_SEGMENTATION_TEMP_PREFIX:transcription-segments/}
+  process-timeout: ${AUDIO_SEGMENTATION_PROCESS_TIMEOUT:10m}
+
 jwt:
   secret:
     access: ${ACCESS_TOKEN_SECRET:super-secret-access-ptJTegKdTXPlWaCwHlofVohmegOxOmkk}

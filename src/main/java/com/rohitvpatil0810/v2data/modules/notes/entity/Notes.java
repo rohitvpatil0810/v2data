@@ -30,6 +30,9 @@ public class Notes {
     private String title;
 
     @Column(nullable = true)
+    private String detectedLanguage;
+
+    @Column(nullable = true)
     private String notes;
 
     @Column(nullable = true)

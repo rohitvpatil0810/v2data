@@ -11,6 +11,7 @@ import com.rohitvpatil0810.v2data.modules.notes.dto.NotesWithFileDTO;
 import com.rohitvpatil0810.v2data.modules.notes.entity.Notes;
 import com.rohitvpatil0810.v2data.modules.notes.enums.NotesStatus;
 import com.rohitvpatil0810.v2data.modules.notes.event.NotesRequestedEvent;
+import com.rohitvpatil0810.v2data.modules.notes.AudioSegmentationProperties;
 import com.rohitvpatil0810.v2data.modules.notes.mapper.NotesMapper;
 import com.rohitvpatil0810.v2data.modules.notes.repository.NotesRepository;
 import com.rohitvpatil0810.v2data.modules.users.entity.User;
@@ -28,6 +29,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.UUID;
 
 @Slf4j
 @Service
@@ -41,6 +43,8 @@ public class NotesService {
     private final ApplicationEventPublisher eventPublisher;
     private final EntityManager entityManager;
     private final CloudflareR2Client cloudflareR2Client;
+    private final AudioSegmentationService audioSegmentationService;
+    private final AudioSegmentationProperties audioSegmentationProperties;
 
     @Transactional
     public NotesRequestResponse queueNotesRequest(NotesRequest notesRequest) throws NotFoundException, BadRequestException {
@@ -73,9 +77,10 @@ public class NotesService {
         notes.setUpdatedAt(Instant.now());
         notesRepository.save(notes);
         try {
-            V2DataTranscriberResponseBody responseBody = v2DataTranscriber.transcribeAndGenerateNotes(notesRequestedEvent.getFileUrl());
+            V2DataTranscriberResponseBody responseBody = transcribe(notes, notesRequestedEvent);
 
             notes.setTitle(responseBody.getTitle());
+            notes.setDetectedLanguage(responseBody.getDetectedLanguage());
             notes.setGeneratedNotes(responseBody.getStructuredNotes());
             notes.setTranscription(responseBody.getFullTranscript());
             notes.setNotesStatus(NotesStatus.COMPLETED);
@@ -85,6 +90,32 @@ public class NotesService {
         } catch (RuntimeException ex) {
             notes.setNotesStatus(NotesStatus.FAILED);
             notesRepository.save(notes);
+        }
+    }
+
+    /**
+     * Transcribes through segmented Nova-3 streaming when segmentation is
+     * enabled, falling back to the direct whole-file path only when
+     * segmentation itself fails. Temporary segments are always deleted
+     * once the worker has consumed them.
+     */
+    private V2DataTranscriberResponseBody transcribe(Notes notes, NotesRequestedEvent notesRequestedEvent) {
+        if (!Boolean.TRUE.equals(audioSegmentationProperties.enabled())) {
+            return v2DataTranscriber.transcribeAndGenerateNotes(notesRequestedEvent.getFileUrl());
+        }
+
+        AudioSegmentationService.SegmentationResult segmentation = null;
+        try {
+            String jobId = "note-" + notes.getId() + "-" + UUID.randomUUID();
+            segmentation = audioSegmentationService.createSegments(notes.getFile(), jobId);
+            return v2DataTranscriber.transcribeSegments(segmentation);
+        } catch (AudioSegmentationService.AudioSegmentationException ex) {
+            log.warn("Audio segmentation failed for note {}; falling back to direct transcription", notes.getId(), ex);
+            return v2DataTranscriber.transcribeAndGenerateNotes(notesRequestedEvent.getFileUrl());
+        } finally {
+            if (segmentation != null) {
+                audioSegmentationService.deleteSegments(segmentation);
+            }
         }
     }
 

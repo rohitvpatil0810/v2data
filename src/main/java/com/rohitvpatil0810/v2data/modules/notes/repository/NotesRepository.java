@@ -20,7 +20,8 @@ public interface NotesRepository extends JpaRepository<Notes, Long> {
                     n.createdAt,
                     f.id,
                     f.originalFilename,
-                    n.title
+                    n.title,
+                    n.detectedLanguage
                 )
                 FROM Notes n
                 JOIN n.file f

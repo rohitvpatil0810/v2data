@@ -9,4 +9,5 @@ public class V2DataTranscriberResponseBody {
     String title;
     String structuredNotes;
     String fullTranscript;
+    String detectedLanguage;
 }
