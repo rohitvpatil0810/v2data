@@ -28,13 +28,13 @@ public class EmailVerificationService {
     // TODO: in future get this value from properties
     private final long expirationTimeInSeconds = 15 * 60; // 15 minutes * 60 sec per minute
 
-    @Value("${app.base-url}")
-    private String baseUrl;
+    @Value("${app.frontend-base-url}")
+    private String frontendBaseUrl;
 
     public void sendVerificationEmail(User user) {
         String token = createTokenFromUser(user);
         log.debug("Token = {}", token);
-        String verificationLink = this.baseUrl + "/auth/verify?token=" + token;
+        String verificationLink = this.frontendBaseUrl + "/auth/verify?token=" + token;
         String subject = "Verify your email";
         String body = "<p>Click the link to verify your email:</p>" +
                 "<a href=\"" + verificationLink + "\">Verify Email</a>";
