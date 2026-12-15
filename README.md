@@ -14,7 +14,7 @@ structured notes**. It features **authentication and authorization**, secure fil
   the [v2data-transcriber](https://github.com/rohitvpatil0810/v2data-transcriber) project hosted on Cloudflare Workers,
   leveraging AI models:
     - Speech-to-text: `@cf/openai/whisper-large-v3-turbo`
-    - Text Generation: `@cf/meta/llama-3-8b-instruct`
+    - Text Generation: `@cf/meta/llama-4-scout-17b-16e-instruct`
     - [Workers AI Documentation](https://developers.cloudflare.com/workers-ai/)
 - **Authentication & Authorization** – Secure authentication using JWT-based access and refresh tokens (endpoints handle
   authentication and registration securely).
