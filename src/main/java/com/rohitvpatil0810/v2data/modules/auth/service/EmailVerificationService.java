@@ -34,7 +34,7 @@ public class EmailVerificationService {
     public void sendVerificationEmail(User user) {
         String token = createTokenFromUser(user);
         log.debug("Token = {}", token);
-        String verificationLink = this.frontendBaseUrl + "/auth/verify?token=" + token;
+        String verificationLink = this.frontendBaseUrl + "/verify?token=" + token;
         String subject = "Verify your email";
         String body = "<p>Click the link to verify your email:</p>" +
                 "<a href=\"" + verificationLink + "\">Verify Email</a>";
