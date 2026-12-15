@@ -7,8 +7,10 @@ import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.core.ResponseInputStream;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.S3Configuration;
+import software.amazon.awssdk.core.sync.ResponseTransformer;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
@@ -19,8 +21,12 @@ import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignReques
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
 import java.net.URL;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 
 @Component
@@ -97,6 +103,37 @@ public class CloudflareR2Client {
 
         PutObjectResponse response = this.s3Client.putObject(putObjectRequest, requestBody);
         return response.toString();
+    }
+
+    /**
+     * Streams an object from the bucket to a local file without loading it
+     * fully into memory. Used to fetch originals for local transcoding.
+     */
+    public void downloadFileTo(String key, Path destination) throws IOException {
+        GetObjectRequest getObjectRequest = GetObjectRequest.builder()
+                .bucket(this.bucketName)
+                .key(key)
+                .build();
+
+        try (ResponseInputStream<?> inputStream = s3Client.getObject(getObjectRequest, ResponseTransformer.toInputStream())) {
+            Files.copy(inputStream, destination, StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
+    /**
+     * Uploads a local file under an explicit key (unlike {@link #uploadFile(File)},
+     * which keys by file name). Used for generated segment and manifest objects.
+     */
+    public void uploadFile(String key, Path file, String contentType) throws IOException {
+        PutObjectRequest putObjectRequest = PutObjectRequest.builder()
+                .bucket(this.bucketName)
+                .key(key)
+                .contentType(contentType)
+                .build();
+
+        try (InputStream inputStream = Files.newInputStream(file)) {
+            s3Client.putObject(putObjectRequest, RequestBody.fromInputStream(inputStream, Files.size(file)));
+        }
     }
 
     public String generateSignedUrl(String key) {

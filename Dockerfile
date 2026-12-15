@@ -12,6 +12,8 @@ RUN mvn clean package -DskipTests
 
 # ---------- Stage 2: Runtime ----------
 FROM eclipse-temurin:21-jre-alpine
+# ffmpeg/ffprobe are used by AudioSegmentationService to transcode uploads.
+RUN apk add --no-cache ffmpeg
 WORKDIR /app
 
 # Copy the fat JAR from build stage
