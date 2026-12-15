@@ -8,6 +8,7 @@ import com.rohitvpatil0810.v2data.modules.fileUpload.entity.StoredFile;
 import com.rohitvpatil0810.v2data.modules.fileUpload.mapper.StoredFileMapper;
 import com.rohitvpatil0810.v2data.modules.fileUpload.repository.StoredFileRepository;
 import com.rohitvpatil0810.v2data.modules.users.entity.User;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -21,6 +22,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 @Service
+@Slf4j
 public class FileUploadService {
     @Autowired
     CloudflareR2Client cloudflareR2Client;
@@ -52,6 +54,7 @@ public class FileUploadService {
             String fileName = uniqueId + "-" + uploadFile.getOriginalFilename();
 
             String cleanFileName = StringUtils.cleanPath(Objects.requireNonNull(fileName));
+            log.info("Uploading file {} ({} bytes)", cleanFileName, uploadFile.getSize());
 
             file = new File(uploadDir + cleanFileName);
             uploadFile.transferTo(file);
@@ -101,7 +104,8 @@ public class FileUploadService {
     private StoredFile getFileByFileId(Long fileId) throws NotFoundException {
         User user = (User) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
 
-        StoredFile storedFile = storedFileRepository.findById(fileId).orElseThrow(() -> new NotFoundException("File not found"));
+        StoredFile storedFile = storedFileRepository.findById(fileId)
+                .orElseThrow(() -> new NotFoundException("File not found"));
 
         if (!storedFile.getUser().getId().equals(user.getId())) {
             throw new NotFoundException("File not found");
