@@ -49,6 +49,13 @@ public class NotesController {
         return new SuccessResponse<>("Status of Notes request fetched.", notesService.getNotesRequestStatus(notesId));
     }
 
+    @PostMapping("/{id}/retry")
+    public ApiResponse<NotesRequestResponse> retryNotes(@PathVariable("id") Long notesId) throws NotFoundException, BadRequestException {
+        NotesRequestResponse notesRequestResponse = notesService.retryNotes(notesId);
+
+        return new SuccessResponse<>("Notes request queued for processing", notesRequestResponse);
+    }
+
     @GetMapping("/{id}")
     public ApiResponse<NotesWithFileDTO> getNotesByNoteId(@PathVariable("id") Long notesId) throws NotFoundException {
         return new SuccessResponse<>("Note fetched successfully", notesService.getNotesByNotesId(notesId));

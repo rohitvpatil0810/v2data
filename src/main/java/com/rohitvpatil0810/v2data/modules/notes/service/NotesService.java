@@ -70,6 +70,36 @@ public class NotesService {
         }
     }
 
+    /**
+     * Re-queues a failed note for processing without creating a new row:
+     * clears the previous attempt's results, resets the status, and
+     * republishes the processing event against the same note and file.
+     */
+    @Transactional
+    public NotesRequestResponse retryNotes(Long notesId) throws NotFoundException, BadRequestException {
+        Notes notes = getNoteByNotesId(notesId);
+
+        if (notes.getNotesStatus() != NotesStatus.FAILED) {
+            throw new BadRequestException("Only failed notes can be retried");
+        }
+
+        Long fileId = notes.getFile().getId();
+        String fileUrl = fileUploadService.getSignedUrl(fileId).getSignedURL();
+
+        notes.setTitle(null);
+        notes.setDetectedLanguage(null);
+        notes.setTranscription(null);
+        notes.setGeneratedNotes(null);
+        notes.setNotesStatus(NotesStatus.IN_QUEUE);
+        notes.setUpdatedAt(Instant.now());
+
+        Notes savedNotes = notesRepository.save(notes);
+        log.info("Retrying failed notes request {} for file {}", notesId, fileId);
+        eventPublisher.publishEvent(new NotesRequestedEvent(savedNotes.getId(), fileId, fileUrl));
+
+        return notesMapper.toNotesRequestResponse(savedNotes);
+    }
+
     public void generateNotes(NotesRequestedEvent notesRequestedEvent) throws NotFoundException {
         Notes notes = notesRepository.findById(notesRequestedEvent.getId()).orElseThrow(
                 () -> new NotFoundException("Notes Request cannot be located.")

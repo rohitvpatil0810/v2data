@@ -1,6 +1,8 @@
 package com.rohitvpatil0810.v2data.modules.notes.service;
 
+import com.rohitvpatil0810.v2data.common.api.exceptions.BadRequestException;
 import com.rohitvpatil0810.v2data.modules.cloudflareR2.CloudflareR2Client;
+import com.rohitvpatil0810.v2data.modules.fileUpload.dto.FileSignedUrlResponse;
 import com.rohitvpatil0810.v2data.modules.fileUpload.entity.StoredFile;
 import com.rohitvpatil0810.v2data.modules.fileUpload.repository.StoredFileRepository;
 import com.rohitvpatil0810.v2data.modules.fileUpload.service.FileUploadService;
@@ -15,13 +17,19 @@ import com.rohitvpatil0810.v2data.modules.v2DataTranscriber.service.V2DataTransc
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import com.rohitvpatil0810.v2data.modules.users.entity.User;
+import org.junit.jupiter.api.AfterEach;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -36,21 +44,25 @@ class NotesServiceTest {
     private V2DataTranscriber transcriber;
     private AudioSegmentationService segmentationService;
     private StoredFileRepository storedFileRepository;
+    private FileUploadService fileUploadService;
+    private ApplicationEventPublisher eventPublisher;
 
     private NotesService service(boolean segmentationEnabled) {
         notesRepository = mock(NotesRepository.class);
         transcriber = mock(V2DataTranscriber.class);
         segmentationService = mock(AudioSegmentationService.class);
         storedFileRepository = mock(StoredFileRepository.class);
+        fileUploadService = mock(FileUploadService.class);
+        eventPublisher = mock(ApplicationEventPublisher.class);
         AudioSegmentationProperties properties = new AudioSegmentationProperties(
                 segmentationEnabled, 30, 16_000, 1, "ffmpeg", "ffprobe",
                 "transcription-segments/", Duration.ofMinutes(10), null);
         return new NotesService(
-                mock(FileUploadService.class),
+                fileUploadService,
                 transcriber,
                 notesRepository,
                 mock(NotesMapper.class),
-                mock(ApplicationEventPublisher.class),
+                eventPublisher,
                 mock(EntityManager.class),
                 mock(CloudflareR2Client.class),
                 segmentationService,
@@ -179,5 +191,69 @@ class NotesServiceTest {
         assertEquals(NotesStatus.COMPLETED, saved.getNotesStatus());
         assertEquals("Budget review: spend up 12 percent", saved.getTitle());
         verify(segmentationService).deleteSegments(segmentation);
+    }
+
+    @AfterEach
+    void clearSecurityContext() {
+        SecurityContextHolder.clearContext();
+    }
+
+    private void authenticateAsOwner() {
+        User owner = User.builder().id(7L).email("owner@example.com").build();
+        var context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(new UsernamePasswordAuthenticationToken(owner, null));
+        SecurityContextHolder.setContext(context);
+    }
+
+    private Notes failedNotes() {
+        return Notes.builder()
+                .id(1L)
+                .file(StoredFile.builder().id(2L)
+                        .user(User.builder().id(7L).email("owner@example.com").build())
+                        .build())
+                .notesStatus(NotesStatus.FAILED)
+                .title("old title")
+                .detectedLanguage("en")
+                .transcription("old transcript")
+                .generatedNotes("old notes")
+                .build();
+    }
+
+    @Test
+    void retryFailedNoteResetsResultsAndRequeuesProcessing() throws Exception {
+        NotesService service = service(true);
+        authenticateAsOwner();
+        Notes notes = failedNotes();
+        stubNotes(notes);
+        when(fileUploadService.getSignedUrl(2L)).thenReturn(
+                FileSignedUrlResponse.builder().signedURL("https://signed.example/audio.mp3").build());
+
+        service.retryNotes(1L);
+
+        assertNull(notes.getTitle());
+        assertNull(notes.getDetectedLanguage());
+        assertNull(notes.getTranscription());
+        assertNull(notes.getGeneratedNotes());
+        assertEquals(NotesStatus.IN_QUEUE, notes.getNotesStatus());
+        verify(notesRepository).save(notes);
+
+        ArgumentCaptor<NotesRequestedEvent> eventCaptor = ArgumentCaptor.forClass(NotesRequestedEvent.class);
+        verify(eventPublisher).publishEvent(eventCaptor.capture());
+        assertEquals(1L, eventCaptor.getValue().getId());
+        assertEquals(2L, eventCaptor.getValue().getFileId());
+        assertEquals("https://signed.example/audio.mp3", eventCaptor.getValue().getFileUrl());
+    }
+
+    @Test
+    void retryNonFailedNoteIsRejected() {
+        NotesService service = service(true);
+        authenticateAsOwner();
+        Notes notes = failedNotes();
+        notes.setNotesStatus(NotesStatus.COMPLETED);
+        stubNotes(notes);
+
+        assertThrows(BadRequestException.class, () -> service.retryNotes(1L));
+        verify(notesRepository, never()).save(any());
+        verify(eventPublisher, never()).publishEvent(any(NotesRequestedEvent.class));
     }
 }
