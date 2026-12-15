@@ -16,10 +16,15 @@ import java.util.Locale;
  * primary failure is thrown with the fallback failure suppressed. Unset or
  * "none" disables failover. Callers depend on this class only; provider
  * specifics stay in the senders.
+ *
+ * <p>Deliberately does not implement {@link EmailSender}: with {@code @Async}
+ * present, implementing an interface makes Spring create a JDK dynamic proxy
+ * that cannot be injected into fields typed by this concrete class. Keeping
+ * the class interface-free lets the async proxy be a subclass proxy instead.
  */
 @Service
 @Slf4j
-public class EmailService implements EmailSender {
+public class EmailService {
 
     private final EmailSender primarySender;
     private final EmailSender fallbackSender;
@@ -63,7 +68,6 @@ public class EmailService implements EmailSender {
         return value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
     }
 
-    @Override
     public String provider() {
         return configuredProvider;
     }
@@ -72,7 +76,6 @@ public class EmailService implements EmailSender {
         return configuredFallbackProvider;
     }
 
-    @Override
     @Async
     public void sendEmail(String to, String subject, String htmlBody) {
         try {
