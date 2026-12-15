@@ -84,7 +84,9 @@ public class AudioSegmentationService {
             Files.createDirectories(properties.workDirectory());
             workDir = Files.createTempDirectory(properties.workDirectory(), "v2data-segments-");
             Path input = workDir.resolve("input.audio");
+            log.info("Segmenting file {} (sourceFileId={}, jobId={})", sourceFile.getStorageKey(), sourceFile.getId(), jobId);
             r2Client.downloadFileTo(sourceFile.getStorageKey(), input);
+            log.info("Downloaded source audio bytes={} jobId={}", Files.size(input), jobId);
 
             Path segmentsDir = Files.createDirectory(workDir.resolve("segments"));
             runProcess(List.of(
@@ -128,6 +130,9 @@ public class AudioSegmentationService {
                         durationMs));
                 startOffsetMs += durationMs;
             }
+
+            log.info("ffmpeg segmentation done jobId={} segments={} totalDurationMs={}",
+                    jobId, segments.size(), startOffsetMs);
 
             String manifestKey = properties.tempPrefix() + jobId + "/manifest.json";
             Path manifestFile = workDir.resolve("manifest.json");
@@ -176,6 +181,7 @@ public class AudioSegmentationService {
         List<String> keys = new ArrayList<>();
         result.segments().forEach(segment -> keys.add(segment.storageKey()));
         keys.add(result.manifestStorageKey());
+        log.info("Deleting {} temporary segment objects for job {}", keys.size(), result.jobId());
         deleteUploadedQuietly(keys);
     }
 

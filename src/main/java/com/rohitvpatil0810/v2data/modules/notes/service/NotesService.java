@@ -76,8 +76,16 @@ public class NotesService {
         notes.setNotesStatus(NotesStatus.PROCESSING);
         notes.setUpdatedAt(Instant.now());
         notesRepository.save(notes);
+        log.info("Processing notes request {} (segmentationEnabled={})",
+                notes.getId(), audioSegmentationProperties.enabled());
         try {
             V2DataTranscriberResponseBody responseBody = transcribe(notes, notesRequestedEvent);
+            log.info("Transcription completed for note {} titleLength={} transcriptChars={} notesChars={} detectedLanguage={}",
+                    notes.getId(),
+                    responseBody.getTitle() == null ? 0 : responseBody.getTitle().length(),
+                    responseBody.getFullTranscript() == null ? 0 : responseBody.getFullTranscript().length(),
+                    responseBody.getStructuredNotes() == null ? 0 : responseBody.getStructuredNotes().length(),
+                    responseBody.getDetectedLanguage());
 
             notes.setTitle(responseBody.getTitle());
             notes.setDetectedLanguage(responseBody.getDetectedLanguage());
@@ -88,6 +96,7 @@ public class NotesService {
 
             notesRepository.save(notes);
         } catch (RuntimeException ex) {
+            log.error("Notes generation failed for note {}", notes.getId(), ex);
             notes.setNotesStatus(NotesStatus.FAILED);
             notesRepository.save(notes);
         }
@@ -108,6 +117,8 @@ public class NotesService {
         try {
             String jobId = "note-" + notes.getId() + "-" + UUID.randomUUID();
             segmentation = audioSegmentationService.createSegments(notes.getFile(), jobId);
+            log.info("Segmented note {} into {} segments ({}ms) jobId={}",
+                    notes.getId(), segmentation.segments().size(), segmentation.totalDurationMs(), jobId);
             return v2DataTranscriber.transcribeSegments(segmentation);
         } catch (AudioSegmentationService.AudioSegmentationException ex) {
             log.warn("Audio segmentation failed for note {}; falling back to direct transcription", notes.getId(), ex);

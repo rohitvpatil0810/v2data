@@ -25,6 +25,7 @@ public class V2DataTranscriber {
     }
 
     public V2DataTranscriberResponseBody transcribeAndGenerateNotes(String fileURL) {
+        log.info("Calling transcriber (legacy whole-file mode)");
         V2DataTranscriberRequestBody v2DataTranscriberRequestBody = V2DataTranscriberRequestBody.builder()
                 .audioUrl(fileURL)
                 .build();
@@ -33,6 +34,8 @@ public class V2DataTranscriber {
     }
 
     public V2DataTranscriberResponseBody transcribeSegments(AudioSegmentationService.SegmentationResult segmentation) {
+        log.info("Calling transcriber (segmented mode) segments={} sampleRate={} channels={}",
+                segmentation.segments().size(), segmentation.sampleRate(), segmentation.channels());
         List<V2DataTranscriberSegmentsRequestBody.SegmentInput> segments = segmentation.segments().stream()
                 .map(segment -> V2DataTranscriberSegmentsRequestBody.SegmentInput.builder()
                         .index(segment.index())
@@ -52,7 +55,7 @@ public class V2DataTranscriber {
     }
 
     private V2DataTranscriberResponseBody postTranscriptionRequest(Object requestBody) {
-        return webClient.post()
+        V2DataTranscriberResponseBody response = webClient.post()
                 .uri(v2DataTranscriberConfigProperties.apiURL())
                 .header("X-API-KEY", v2DataTranscriberConfigProperties.apiToken())
                 .bodyValue(requestBody)
@@ -67,5 +70,11 @@ public class V2DataTranscriber {
                 )
                 .bodyToMono(V2DataTranscriberResponseBody.class)
                 .block();
+        log.info("Transcriber response received titleLength={} transcriptChars={} notesChars={} detectedLanguage={}",
+                response == null || response.getTitle() == null ? 0 : response.getTitle().length(),
+                response == null || response.getFullTranscript() == null ? 0 : response.getFullTranscript().length(),
+                response == null || response.getStructuredNotes() == null ? 0 : response.getStructuredNotes().length(),
+                response == null ? null : response.getDetectedLanguage());
+        return response;
     }
 }
