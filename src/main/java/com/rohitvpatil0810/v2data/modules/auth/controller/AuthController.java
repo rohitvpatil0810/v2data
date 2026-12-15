@@ -10,6 +10,7 @@ import com.rohitvpatil0810.v2data.modules.auth.dto.LoginRequest;
 import com.rohitvpatil0810.v2data.modules.auth.dto.LoginResponse;
 import com.rohitvpatil0810.v2data.modules.auth.dto.RefreshTokenRequest;
 import com.rohitvpatil0810.v2data.modules.auth.dto.RegistrationRequest;
+import com.rohitvpatil0810.v2data.modules.auth.dto.VerifySetPasswordRequest;
 import com.rohitvpatil0810.v2data.modules.auth.service.AuthService;
 import com.rohitvpatil0810.v2data.modules.auth.service.EmailVerificationService;
 import jakarta.validation.Valid;
@@ -38,7 +39,14 @@ public class AuthController {
     ApiResponse verifyEmail(@RequestParam @Valid String token) throws BadRequestException {
         emailVerificationService.verifyToken(token);
 
-        return new SuccessResponse<>("Email verified Successfully");
+        return new SuccessResponse<>("Email verification token is valid");
+    }
+
+    @PostMapping("/verify/set-password")
+    ApiResponse setPasswordAfterVerification(@RequestBody @Valid VerifySetPasswordRequest request) throws BadRequestException {
+        emailVerificationService.setPasswordAfterVerification(request.getToken(), request.getPassword());
+
+        return new SuccessResponse<>("Email verified and password set successfully");
     }
 
     @PostMapping("/login")

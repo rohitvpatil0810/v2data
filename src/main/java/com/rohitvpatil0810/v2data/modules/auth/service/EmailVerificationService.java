@@ -8,9 +8,11 @@ import com.rohitvpatil0810.v2data.modules.auth.entity.VerificationToken;
 import com.rohitvpatil0810.v2data.modules.auth.repository.VerificationTokenRepository;
 import com.rohitvpatil0810.v2data.modules.users.entity.User;
 import com.rohitvpatil0810.v2data.modules.users.repository.UserRepository;
+import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
@@ -24,6 +26,7 @@ public class EmailVerificationService {
     final private VerificationTokenRepository verificationTokenRepository;
     final private EmailService emailService;
     final private UserRepository userRepository;
+    final private PasswordEncoder passwordEncoder;
 
     // TODO: in future get this value from properties
     private final long expirationTimeInSeconds = 15 * 60; // 15 minutes * 60 sec per minute
@@ -31,6 +34,7 @@ public class EmailVerificationService {
     @Value("${app.frontend-base-url}")
     private String frontendBaseUrl;
 
+    @Transactional
     public void sendVerificationEmail(User user) {
         String token = createTokenFromUser(user);
         log.debug("Token = {}", token);
@@ -51,26 +55,47 @@ public class EmailVerificationService {
                 .build();
 
         log.debug("Hashed Token = {}", hashedToken);
+        // Only the most recently emailed link may activate the account.
+        verificationTokenRepository.deleteByUser(user);
         verificationTokenRepository.save(verificationToken);
 
         return rawToken;
     }
 
+    /**
+     * Validates a verification token without consuming it. The token is only
+     * consumed when the clicker sets a password through
+     * {@link #setPasswordAfterVerification}, so a pre-registered password
+     * submitted before mailbox ownership was proven never becomes active.
+     */
     public void verifyToken(String rawToken) throws BadRequestException {
+        getValidToken(rawToken);
+    }
+
+    @Transactional
+    public void setPasswordAfterVerification(String rawToken, String rawPassword) throws BadRequestException {
+        VerificationToken verificationToken = getValidToken(rawToken);
+
+        User user = verificationToken.getUser();
+        user.setHashedPassword(passwordEncoder.encode(rawPassword));
+        user.setIsEmailVerified(true);
+        userRepository.save(user);
+
+        verificationToken.setUsed(true);
+        verificationTokenRepository.save(verificationToken);
+        verificationTokenRepository.deleteByUser(user);
+    }
+
+    private VerificationToken getValidToken(String rawToken) throws BadRequestException {
         try {
             String hashToken = TokenHasher.hashToken(rawToken);
             VerificationToken verificationToken = verificationTokenRepository.findByHashedToken(hashToken).orElseThrow();
 
-            if (verificationToken.getCreatedAt().plusSeconds(expirationTimeInSeconds).isBefore(Instant.now()) || verificationToken.getUsed()) {
+            if (verificationToken.getCreatedAt().plusSeconds(expirationTimeInSeconds).isBefore(Instant.now())
+                    || Boolean.TRUE.equals(verificationToken.getUsed())) {
                 throw new BadRequestException("Email verification link expired");
             }
-
-            User user = verificationToken.getUser();
-            user.setIsEmailVerified(true);
-            userRepository.save(user);
-
-            verificationToken.setUsed(true);
-            verificationTokenRepository.save(verificationToken);
+            return verificationToken;
         } catch (NoSuchElementException e) {
             throw new BadRequestException("Email verification failed");
         }
