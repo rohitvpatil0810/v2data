@@ -3,7 +3,6 @@ package com.rohitvpatil0810.v2data.modules.notes.service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rohitvpatil0810.v2data.modules.cloudflareR2.CloudflareR2Client;
-import com.rohitvpatil0810.v2data.modules.fileUpload.entity.StoredFile;
 import com.rohitvpatil0810.v2data.modules.notes.AudioSegmentationProperties;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
@@ -92,17 +91,9 @@ class AudioSegmentationServiceTest {
         service = new AudioSegmentationService(r2Client, new ObjectMapper(), properties);
     }
 
-    private StoredFile sourceFile() {
-        return StoredFile.builder()
-                .id(9L)
-                .originalFilename("original.wav")
-                .storageKey("uploads/original.wav")
-                .build();
-    }
-
     @Test
     void segmentsAudioIntoOrderedWavSegmentsWithManifest() throws Exception {
-        AudioSegmentationService.SegmentationResult result = service.createSegments(sourceFile(), "job-1");
+        AudioSegmentationService.SegmentationResult result = service.createSegments(9L, "uploads/original.wav", "job-1");
 
         assertEquals("job-1", result.jobId());
         assertEquals(9L, result.sourceFileId());
@@ -130,7 +121,7 @@ class AudioSegmentationServiceTest {
 
     @Test
     void deleteSegmentsRemovesSegmentsAndManifest() {
-        AudioSegmentationService.SegmentationResult result = service.createSegments(sourceFile(), "job-2");
+        AudioSegmentationService.SegmentationResult result = service.createSegments(9L, "uploads/original.wav", "job-2");
 
         service.deleteSegments(result);
 

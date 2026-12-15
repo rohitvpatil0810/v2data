@@ -2,7 +2,6 @@ package com.rohitvpatil0810.v2data.modules.notes.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.rohitvpatil0810.v2data.modules.cloudflareR2.CloudflareR2Client;
-import com.rohitvpatil0810.v2data.modules.fileUpload.entity.StoredFile;
 import com.rohitvpatil0810.v2data.modules.notes.AudioSegmentationProperties;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -72,8 +71,14 @@ public class AudioSegmentationService {
         this.properties = properties;
     }
 
-    public SegmentationResult createSegments(StoredFile sourceFile, String jobId) {
-        Objects.requireNonNull(sourceFile, "sourceFile");
+    /**
+     * @param sourceFileId  id of the stored original (for the manifest)
+     * @param sourceStorageKey R2 key of the original upload
+     * @param jobId         unique processing job id, used in the temp prefix
+     */
+    public SegmentationResult createSegments(Long sourceFileId, String sourceStorageKey, String jobId) {
+        Objects.requireNonNull(sourceFileId, "sourceFileId");
+        Objects.requireNonNull(sourceStorageKey, "sourceStorageKey");
         if (jobId == null || !jobId.matches("[A-Za-z0-9_-]+")) {
             throw new IllegalArgumentException("jobId must match [A-Za-z0-9_-]+");
         }
@@ -84,8 +89,8 @@ public class AudioSegmentationService {
             Files.createDirectories(properties.workDirectory());
             workDir = Files.createTempDirectory(properties.workDirectory(), "v2data-segments-");
             Path input = workDir.resolve("input.audio");
-            log.info("Segmenting file {} (sourceFileId={}, jobId={})", sourceFile.getStorageKey(), sourceFile.getId(), jobId);
-            r2Client.downloadFileTo(sourceFile.getStorageKey(), input);
+            log.info("Segmenting file {} (sourceFileId={}, jobId={})", sourceStorageKey, sourceFileId, jobId);
+            r2Client.downloadFileTo(sourceStorageKey, input);
             log.info("Downloaded source audio bytes={} jobId={}", Files.size(input), jobId);
 
             Path segmentsDir = Files.createDirectory(workDir.resolve("segments"));
@@ -111,7 +116,7 @@ public class AudioSegmentationService {
                         .toList();
             }
             if (segmentFiles.isEmpty()) {
-                throw new AudioSegmentationException("ffmpeg produced no audio segments for file " + sourceFile.getId());
+                throw new AudioSegmentationException("ffmpeg produced no audio segments for file " + sourceFileId);
             }
 
             List<Segment> segments = new ArrayList<>();
@@ -138,8 +143,8 @@ public class AudioSegmentationService {
             Path manifestFile = workDir.resolve("manifest.json");
             Map<String, Object> manifest = new LinkedHashMap<>();
             manifest.put("jobId", jobId);
-            manifest.put("sourceFileId", sourceFile.getId());
-            manifest.put("sourceStorageKey", sourceFile.getStorageKey());
+            manifest.put("sourceFileId", sourceFileId);
+            manifest.put("sourceStorageKey", sourceStorageKey);
             manifest.put("totalDurationMs", startOffsetMs);
             manifest.put("sampleRate", properties.sampleRate());
             manifest.put("channels", properties.channels());
@@ -150,8 +155,8 @@ public class AudioSegmentationService {
 
             return new SegmentationResult(
                     jobId,
-                    sourceFile.getId(),
-                    sourceFile.getStorageKey(),
+                    sourceFileId,
+                    sourceStorageKey,
                     startOffsetMs,
                     properties.sampleRate(),
                     properties.channels(),
@@ -167,7 +172,7 @@ public class AudioSegmentationService {
             if (e instanceof AudioSegmentationException segmentationException) {
                 throw segmentationException;
             }
-            throw new AudioSegmentationException("Failed to segment audio for file " + sourceFile.getId(), e);
+            throw new AudioSegmentationException("Failed to segment audio for file " + sourceFileId, e);
         } finally {
             deleteRecursivelyQuietly(workDir);
         }

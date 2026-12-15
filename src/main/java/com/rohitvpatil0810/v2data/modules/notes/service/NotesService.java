@@ -4,6 +4,7 @@ import com.rohitvpatil0810.v2data.common.api.exceptions.BadRequestException;
 import com.rohitvpatil0810.v2data.common.api.exceptions.NotFoundException;
 import com.rohitvpatil0810.v2data.modules.cloudflareR2.CloudflareR2Client;
 import com.rohitvpatil0810.v2data.modules.fileUpload.entity.StoredFile;
+import com.rohitvpatil0810.v2data.modules.fileUpload.repository.StoredFileRepository;
 import com.rohitvpatil0810.v2data.modules.fileUpload.service.FileUploadService;
 import com.rohitvpatil0810.v2data.modules.notes.dto.NotesRequest;
 import com.rohitvpatil0810.v2data.modules.notes.dto.NotesRequestResponse;
@@ -45,6 +46,7 @@ public class NotesService {
     private final CloudflareR2Client cloudflareR2Client;
     private final AudioSegmentationService audioSegmentationService;
     private final AudioSegmentationProperties audioSegmentationProperties;
+    private final StoredFileRepository storedFileRepository;
 
     @Transactional
     public NotesRequestResponse queueNotesRequest(NotesRequest notesRequest) throws NotFoundException, BadRequestException {
@@ -113,10 +115,18 @@ public class NotesService {
             return v2DataTranscriber.transcribeAndGenerateNotes(notesRequestedEvent.getFileUrl());
         }
 
+        // notes.getFile() is a lazy proxy and this method runs outside a
+        // Hibernate session, so load the stored file explicitly (the
+        // repository call runs in its own transaction and initializes the
+        // scalar fields segmentation needs).
+        Long sourceFileId = notes.getFile().getId();
+        StoredFile sourceFile = storedFileRepository.findById(sourceFileId)
+                .orElseThrow(() -> new IllegalStateException("Stored file not found for segmentation: " + sourceFileId));
+
         AudioSegmentationService.SegmentationResult segmentation = null;
         try {
             String jobId = "note-" + notes.getId() + "-" + UUID.randomUUID();
-            segmentation = audioSegmentationService.createSegments(notes.getFile(), jobId);
+            segmentation = audioSegmentationService.createSegments(sourceFile.getId(), sourceFile.getStorageKey(), jobId);
             log.info("Segmented note {} into {} segments ({}ms) jobId={}",
                     notes.getId(), segmentation.segments().size(), segmentation.totalDurationMs(), jobId);
             return v2DataTranscriber.transcribeSegments(segmentation);

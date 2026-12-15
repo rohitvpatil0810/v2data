@@ -2,6 +2,7 @@ package com.rohitvpatil0810.v2data.modules.notes.service;
 
 import com.rohitvpatil0810.v2data.modules.cloudflareR2.CloudflareR2Client;
 import com.rohitvpatil0810.v2data.modules.fileUpload.entity.StoredFile;
+import com.rohitvpatil0810.v2data.modules.fileUpload.repository.StoredFileRepository;
 import com.rohitvpatil0810.v2data.modules.fileUpload.service.FileUploadService;
 import com.rohitvpatil0810.v2data.modules.notes.AudioSegmentationProperties;
 import com.rohitvpatil0810.v2data.modules.notes.entity.Notes;
@@ -34,11 +35,13 @@ class NotesServiceTest {
     private NotesRepository notesRepository;
     private V2DataTranscriber transcriber;
     private AudioSegmentationService segmentationService;
+    private StoredFileRepository storedFileRepository;
 
     private NotesService service(boolean segmentationEnabled) {
         notesRepository = mock(NotesRepository.class);
         transcriber = mock(V2DataTranscriber.class);
         segmentationService = mock(AudioSegmentationService.class);
+        storedFileRepository = mock(StoredFileRepository.class);
         AudioSegmentationProperties properties = new AudioSegmentationProperties(
                 segmentationEnabled, 30, 16_000, 1, "ffmpeg", "ffprobe",
                 "transcription-segments/", Duration.ofMinutes(10), null);
@@ -51,7 +54,8 @@ class NotesServiceTest {
                 mock(EntityManager.class),
                 mock(CloudflareR2Client.class),
                 segmentationService,
-                properties);
+                properties,
+                storedFileRepository);
     }
 
     private Notes notes() {
@@ -102,7 +106,7 @@ class NotesServiceTest {
         assertEquals("## Decisions\n- Hold January campaign.", saved.getGeneratedNotes());
         assertEquals("Marketing spend is up twelve percent.", saved.getTranscription());
         assertEquals(NotesStatus.COMPLETED, saved.getNotesStatus());
-        verify(segmentationService, never()).createSegments(any(), any());
+        verify(segmentationService, never()).createSegments(any(), any(), any());
     }
 
     @Test
@@ -115,7 +119,9 @@ class NotesServiceTest {
                 "job-1", 2L, "uploads/audio.mp3", 30_000, 16_000, 1,
                 List.of(new AudioSegmentationService.Segment(0, "seg/key.wav", "signed://seg/key.wav", 0, 30_000)),
                 "seg/manifest.json", "signed://seg/manifest.json");
-        when(segmentationService.createSegments(eq(notes.getFile()), any(String.class)))
+        when(storedFileRepository.findById(2L)).thenReturn(Optional.of(
+                StoredFile.builder().id(2L).storageKey("uploads/audio.mp3").build()));
+        when(segmentationService.createSegments(eq(2L), eq("uploads/audio.mp3"), any(String.class)))
                 .thenReturn(segmentation);
         when(transcriber.transcribeSegments(segmentation)).thenReturn(workerResponse());
 
@@ -133,7 +139,9 @@ class NotesServiceTest {
         NotesService service = service(true);
         Notes notes = notes();
         stubNotes(notes);
-        when(segmentationService.createSegments(any(), any(String.class)))
+        when(storedFileRepository.findById(2L)).thenReturn(Optional.of(
+                StoredFile.builder().id(2L).storageKey("uploads/audio.mp3").build()));
+        when(segmentationService.createSegments(any(), any(String.class), any(String.class)))
                 .thenThrow(new AudioSegmentationService.AudioSegmentationException("ffmpeg failed"));
         when(transcriber.transcribeAndGenerateNotes("https://signed.example/audio.mp3"))
                 .thenReturn(workerResponse());
