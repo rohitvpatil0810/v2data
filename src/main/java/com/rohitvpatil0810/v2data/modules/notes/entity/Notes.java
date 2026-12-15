@@ -27,6 +27,9 @@ public class Notes {
     private StoredFile file;
 
     @Column(nullable = true)
+    private String title;
+
+    @Column(nullable = true)
     private String notes;
 
     @Column(nullable = true)

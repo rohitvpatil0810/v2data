@@ -17,6 +17,7 @@ public class NotesWithFileDTO {
     private Instant createdAt;
     private Long fileId;
     private String originalFilename;
+    private String title;
 
     public NotesWithFileDTO(Long id,
                             String notes,
@@ -25,7 +26,8 @@ public class NotesWithFileDTO {
                             NotesStatus notesStatus,
                             Instant createdAt,
                             Long fileId,
-                            String originalFilename) {
+                            String originalFilename,
+                            String title) {
         this.id = id;
         this.notes = notes;
         this.transcription = transcription;
@@ -34,5 +36,6 @@ public class NotesWithFileDTO {
         this.createdAt = createdAt;
         this.fileId = fileId;
         this.originalFilename = originalFilename;
+        this.title = title;
     }
 }

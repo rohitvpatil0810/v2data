@@ -6,6 +6,7 @@ import lombok.Data;
 @Data
 @Builder
 public class V2DataTranscriberResponseBody {
+    String title;
     String structuredNotes;
     String fullTranscript;
 }

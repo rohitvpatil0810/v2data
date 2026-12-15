@@ -19,7 +19,8 @@ public interface NotesRepository extends JpaRepository<Notes, Long> {
                     n.notesStatus,
                     n.createdAt,
                     f.id,
-                    f.originalFilename
+                    f.originalFilename,
+                    n.title
                 )
                 FROM Notes n
                 JOIN n.file f

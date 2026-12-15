@@ -75,6 +75,7 @@ public class NotesService {
         try {
             V2DataTranscriberResponseBody responseBody = v2DataTranscriber.transcribeAndGenerateNotes(notesRequestedEvent.getFileUrl());
 
+            notes.setTitle(responseBody.getTitle());
             notes.setGeneratedNotes(responseBody.getStructuredNotes());
             notes.setTranscription(responseBody.getFullTranscript());
             notes.setNotesStatus(NotesStatus.COMPLETED);
