@@ -85,3 +85,9 @@ cloudflare-r2:
 v2data-transcriber:
   api-url: ${TRANSCRIBER_API_URL:https://dummy-url}
   api-token: ${TRANSCRIBER_API_TOKEN:dummy}
+
+springdoc:
+  api-docs:
+    enabled: ${SPRINGDOC_API_DOCS_ENABLED:false}
+  swagger-ui:
+    enabled: ${SPRINGDOC_SWAGGER_UI_ENABLED:false}
