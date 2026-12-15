@@ -153,4 +153,31 @@ class NotesServiceTest {
         assertEquals("Budget review: spend up 12 percent", saved.getTitle());
         verify(segmentationService, never()).deleteSegments(any());
     }
+
+    @Test
+    void segmentedTranscriptionFailureFallsBackToDirectTranscription() throws Exception {
+        NotesService service = service(true);
+        Notes notes = notes();
+        stubNotes(notes);
+        when(storedFileRepository.findById(2L)).thenReturn(Optional.of(
+                StoredFile.builder().id(2L).storageKey("uploads/audio.mp3").build()));
+
+        AudioSegmentationService.SegmentationResult segmentation = new AudioSegmentationService.SegmentationResult(
+                "job-1", 2L, "uploads/audio.mp3", 30_000, 16_000, 1,
+                List.of(new AudioSegmentationService.Segment(0, "seg/key.wav", "signed://seg/key.wav", 0, 30_000)),
+                "seg/manifest.json", "signed://seg/manifest.json");
+        when(segmentationService.createSegments(eq(2L), eq("uploads/audio.mp3"), any(String.class)))
+                .thenReturn(segmentation);
+        when(transcriber.transcribeSegments(segmentation))
+                .thenThrow(new RuntimeException("Cloudflare Transcriber AI Worker API failed with status 500"));
+        when(transcriber.transcribeAndGenerateNotes("https://signed.example/audio.mp3"))
+                .thenReturn(workerResponse());
+
+        service.generateNotes(event());
+
+        Notes saved = lastSaved();
+        assertEquals(NotesStatus.COMPLETED, saved.getNotesStatus());
+        assertEquals("Budget review: spend up 12 percent", saved.getTitle());
+        verify(segmentationService).deleteSegments(segmentation);
+    }
 }

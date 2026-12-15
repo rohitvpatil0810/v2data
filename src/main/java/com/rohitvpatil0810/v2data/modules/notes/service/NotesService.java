@@ -106,9 +106,10 @@ public class NotesService {
 
     /**
      * Transcribes through segmented Nova-3 streaming when segmentation is
-     * enabled, falling back to the direct whole-file path only when
-     * segmentation itself fails. Temporary segments are always deleted
-     * once the worker has consumed them.
+     * enabled, falling back to the direct whole-file path when segmentation
+     * or the segmented transcription itself fails (for example a Nova-3
+     * rate-limit or quota error at connect time). Temporary segments are
+     * always deleted once the worker has consumed them.
      */
     private V2DataTranscriberResponseBody transcribe(Notes notes, NotesRequestedEvent notesRequestedEvent) {
         if (!Boolean.TRUE.equals(audioSegmentationProperties.enabled())) {
@@ -129,7 +130,13 @@ public class NotesService {
             segmentation = audioSegmentationService.createSegments(sourceFile.getId(), sourceFile.getStorageKey(), jobId);
             log.info("Segmented note {} into {} segments ({}ms) jobId={}",
                     notes.getId(), segmentation.segments().size(), segmentation.totalDurationMs(), jobId);
-            return v2DataTranscriber.transcribeSegments(segmentation);
+            try {
+                return v2DataTranscriber.transcribeSegments(segmentation);
+            } catch (RuntimeException ex) {
+                log.warn("Segmented transcription failed for note {}; falling back to direct transcription",
+                        notes.getId(), ex);
+                return v2DataTranscriber.transcribeAndGenerateNotes(notesRequestedEvent.getFileUrl());
+            }
         } catch (AudioSegmentationService.AudioSegmentationException ex) {
             log.warn("Audio segmentation failed for note {}; falling back to direct transcription", notes.getId(), ex);
             return v2DataTranscriber.transcribeAndGenerateNotes(notesRequestedEvent.getFileUrl());
