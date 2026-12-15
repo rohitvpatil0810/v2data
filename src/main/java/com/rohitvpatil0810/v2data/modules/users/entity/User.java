@@ -35,7 +35,8 @@ public class User implements UserDetails {
     @Column(nullable = false, unique = true)
     private String email;
 
-    @Column(nullable = false)
+    // Null until the user sets a password after verifying their email.
+    @Column
     private String hashedPassword;
 
     @Column

@@ -22,7 +22,6 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.util.NoSuchElementException;
@@ -32,7 +31,6 @@ import java.util.NoSuchElementException;
 @RequiredArgsConstructor
 public class AuthService {
 
-    private final PasswordEncoder passwordEncoder;
     private final UserRepository userRepository;
     private final UserMapper userMapper;
     private final EmailVerificationService emailVerificationService;
@@ -50,17 +48,15 @@ public class AuthService {
             return;
         }
 
+        // No password is collected or stored at registration. The clicker sets
+        // it after proving mailbox ownership via the verification token
+        // (EmailVerificationService.setPasswordAfterVerification).
         user.setName(userData.getName());
-        user.setHashedPassword(hashPassword(userData.getPassword()));
 
         User savedUser = userRepository.save(user);
 
         // Publish event after saving user
         eventPublisher.publishEvent(new UserRegisteredEvent(savedUser.getId()));
-    }
-
-    private String hashPassword(String password) {
-        return passwordEncoder.encode(password);
     }
 
     public LoginResponse login(LoginRequest loginRequest) {

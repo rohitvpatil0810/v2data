@@ -16,8 +16,4 @@ public class RegistrationRequest {
     @Email(message = "Email should be valid")
     @NotBlank(message = "Email cannot be empty")
     private String email;
-
-    @Size(min = 6, max = 20, message = "Password must be between 6 and 20 characters")
-    @NotBlank(message = "Password cannot be empty")
-    private String password;
 }
