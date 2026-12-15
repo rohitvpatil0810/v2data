@@ -1,35 +1,45 @@
 package com.rohitvpatil0810.v2data.common.email;
 
-import jakarta.mail.MessagingException;
-import jakarta.mail.internet.MimeMessage;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.mail.javamail.MimeMessageHelper;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
+import java.util.Locale;
+
+/**
+ * Selects the active {@link EmailSender} by the EMAIL_PROVIDER environment
+ * variable ("mailgun" by default, or "resend") and sends asynchronously.
+ * Callers depend on this class only; provider specifics stay in the senders.
+ */
 @Service
-@RequiredArgsConstructor
-@Slf4j
-public class EmailService {
+public class EmailService implements EmailSender {
 
-    private final JavaMailSender mailSender;
+    private final EmailSender primarySender;
+    private final String configuredProvider;
 
+    public EmailService(
+            @Qualifier("mailgun") EmailSender mailgunSender,
+            @Qualifier("resend") EmailSender resendSender,
+            @Value("${EMAIL_PROVIDER:mailgun}") String configuredProvider) {
+        String normalized = configuredProvider == null ? "" : configuredProvider.trim().toLowerCase(Locale.ROOT);
+        this.configuredProvider = normalized;
+        this.primarySender = switch (normalized) {
+            case "mailgun" -> mailgunSender;
+            case "resend" -> resendSender;
+            default -> throw new IllegalArgumentException(
+                    "Unsupported EMAIL_PROVIDER '" + configuredProvider + "'. Supported values: mailgun, resend");
+        };
+    }
+
+    @Override
+    public String provider() {
+        return configuredProvider;
+    }
+
+    @Override
     @Async
-    public void sendEmail(String to, String subject, String body) {
-        try {
-            MimeMessage message = mailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
-
-            helper.setTo(to);
-            helper.setSubject(subject);
-            helper.setText(body, true);
-            mailSender.send(message);
-            log.debug("Email Sent Successfully with subject {} to {}", subject, to);
-        } catch (MessagingException e) {
-            log.debug("Failed to send email: ", e);
-            throw new RuntimeException("Failed to send email", e);
-        }
+    public void sendEmail(String to, String subject, String htmlBody) {
+        primarySender.sendEmail(to, subject, htmlBody);
     }
 }
