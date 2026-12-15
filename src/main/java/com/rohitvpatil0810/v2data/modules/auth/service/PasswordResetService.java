@@ -2,6 +2,7 @@ package com.rohitvpatil0810.v2data.modules.auth.service;
 
 import com.rohitvpatil0810.v2data.common.api.exceptions.BadRequestException;
 import com.rohitvpatil0810.v2data.common.email.EmailService;
+import com.rohitvpatil0810.v2data.common.email.EmailTemplate;
 import com.rohitvpatil0810.v2data.common.security.TokenGenerator;
 import com.rohitvpatil0810.v2data.common.security.TokenHasher;
 import com.rohitvpatil0810.v2data.modules.auth.entity.PasswordResetToken;
@@ -64,9 +65,7 @@ public class PasswordResetService {
         passwordResetTokenRepository.save(token);
 
         String resetLink = frontendBaseUrl + "/reset-password?token=" + rawToken;
-        String body = "<p>Click the link to reset your password:</p>" +
-                "<a href=\"" + resetLink + "\">Reset Password</a>" +
-                "<p>This link expires in 60 minutes. If you did not request this, you can ignore this email.</p>";
+        String body = EmailTemplate.passwordResetEmail(resetLink);
         emailService.sendEmail(account.getEmail(), "Reset your password", body);
         log.info("Password reset email queued for {}", account.getEmail());
     }

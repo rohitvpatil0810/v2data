@@ -2,6 +2,7 @@ package com.rohitvpatil0810.v2data.modules.auth.service;
 
 import com.rohitvpatil0810.v2data.common.api.exceptions.BadRequestException;
 import com.rohitvpatil0810.v2data.common.email.EmailService;
+import com.rohitvpatil0810.v2data.common.email.EmailTemplate;
 import com.rohitvpatil0810.v2data.common.security.TokenGenerator;
 import com.rohitvpatil0810.v2data.common.security.TokenHasher;
 import com.rohitvpatil0810.v2data.modules.auth.entity.VerificationToken;
@@ -40,8 +41,7 @@ public class EmailVerificationService {
         log.debug("Token = {}", token);
         String verificationLink = this.frontendBaseUrl + "/verify?token=" + token;
         String subject = "Verify your email";
-        String body = "<p>Click the link to verify your email:</p>" +
-                "<a href=\"" + verificationLink + "\">Verify Email</a>";
+        String body = EmailTemplate.verificationEmail(verificationLink);
         emailService.sendEmail(user.getEmail(), subject, body);
     }
 
