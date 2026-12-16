@@ -128,7 +128,8 @@ public class NotesService {
 
             notesRepository.save(notes);
         } catch (RuntimeException ex) {
-            log.error("Notes generation failed for note {}", notes.getId(), ex);
+            log.error("Notes generation failed for note {}: {}", notes.getId(), ex.getMessage());
+            log.debug("Stack trace for failed note {}", notes.getId(), ex);
             notes.setNotesStatus(NotesStatus.FAILED);
             notesRepository.save(notes);
         }
@@ -163,12 +164,13 @@ public class NotesService {
             try {
                 return v2DataTranscriber.transcribeSegments(segmentation);
             } catch (RuntimeException ex) {
-                log.warn("Segmented transcription failed for note {}; falling back to direct transcription",
-                        notes.getId(), ex);
+                log.warn("Segmented transcription failed for note {} ({}); falling back to direct transcription",
+                        notes.getId(), ex.getMessage());
                 return v2DataTranscriber.transcribeAndGenerateNotes(notesRequestedEvent.getFileUrl());
             }
         } catch (AudioSegmentationService.AudioSegmentationException ex) {
-            log.warn("Audio segmentation failed for note {}; falling back to direct transcription", notes.getId(), ex);
+            log.warn("Audio segmentation failed for note {} ({}); falling back to direct transcription",
+                    notes.getId(), ex.getMessage());
             return v2DataTranscriber.transcribeAndGenerateNotes(notesRequestedEvent.getFileUrl());
         } finally {
             if (segmentation != null) {

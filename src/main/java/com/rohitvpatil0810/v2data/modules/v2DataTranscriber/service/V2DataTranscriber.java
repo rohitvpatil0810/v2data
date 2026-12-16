@@ -64,7 +64,7 @@ public class V2DataTranscriber {
                         status -> status.is4xxClientError() || status.is5xxServerError(),
                         clientResponse -> clientResponse.bodyToMono(String.class)
                                 .flatMap(errorBody -> {
-                                    log.error("API Error: {} {}", clientResponse.statusCode(), errorBody);
+                                    log.debug("Transcriber API error: {} {}", clientResponse.statusCode(), errorBody);
                                     return Mono.error(new RuntimeException("Cloudflare Transcriber AI Worker API failed with status " + clientResponse.statusCode()));
                                 })
                 )
