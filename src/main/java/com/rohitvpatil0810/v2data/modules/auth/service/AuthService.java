@@ -5,6 +5,7 @@ import com.rohitvpatil0810.v2data.common.api.exceptions.ForbiddenException;
 import com.rohitvpatil0810.v2data.common.api.exceptions.TokenExpiredException;
 import com.rohitvpatil0810.v2data.common.security.JwtUtil;
 import com.rohitvpatil0810.v2data.common.security.TokenHasher;
+import com.rohitvpatil0810.v2data.modules.auth.dto.LiveTicketResponse;
 import com.rohitvpatil0810.v2data.modules.auth.dto.LoginRequest;
 import com.rohitvpatil0810.v2data.modules.auth.dto.LoginResponse;
 import com.rohitvpatil0810.v2data.modules.auth.dto.RefreshTokenRequest;
@@ -57,6 +58,13 @@ public class AuthService {
 
         // Publish event after saving user
         eventPublisher.publishEvent(new UserRegisteredEvent(savedUser.getId()));
+    }
+
+    public LiveTicketResponse generateLiveTicket(User user) {
+        return LiveTicketResponse.builder()
+                .ticket(jwtUtil.generateLiveTicket(user))
+                .expiresInSeconds(120)
+                .build();
     }
 
     public LoginResponse login(LoginRequest loginRequest) {

@@ -4,8 +4,10 @@ import com.rohitvpatil0810.v2data.common.api.exceptions.BadRequestException;
 import com.rohitvpatil0810.v2data.common.api.exceptions.BadTokenException;
 import com.rohitvpatil0810.v2data.common.api.exceptions.ForbiddenException;
 import com.rohitvpatil0810.v2data.common.api.exceptions.TokenExpiredException;
+import com.rohitvpatil0810.v2data.common.api.exceptions.UnauthorizedException;
 import com.rohitvpatil0810.v2data.common.api.responses.ApiResponse;
 import com.rohitvpatil0810.v2data.common.api.responses.SuccessResponse;
+import com.rohitvpatil0810.v2data.modules.auth.dto.LiveTicketResponse;
 import com.rohitvpatil0810.v2data.modules.auth.dto.LoginRequest;
 import com.rohitvpatil0810.v2data.modules.auth.dto.LoginResponse;
 import com.rohitvpatil0810.v2data.modules.auth.dto.RefreshTokenRequest;
@@ -19,6 +21,8 @@ import com.rohitvpatil0810.v2data.modules.auth.service.PasswordResetService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import com.rohitvpatil0810.v2data.modules.users.entity.User;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 @RestController()
@@ -72,6 +76,14 @@ public class AuthController {
         passwordResetService.setPasswordAfterReset(request.getToken(), request.getPassword());
 
         return new SuccessResponse<>("Password reset successfully");
+    }
+
+    @PostMapping("/live-ticket")
+    ApiResponse<LiveTicketResponse> generateLiveTicket(@AuthenticationPrincipal User user) throws UnauthorizedException {
+        if (user == null) {
+            throw new UnauthorizedException("No authenticated user");
+        }
+        return new SuccessResponse<>("Live ticket issued", authService.generateLiveTicket(user));
     }
 
     @PostMapping("/login")
