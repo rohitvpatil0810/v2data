@@ -215,6 +215,8 @@ public class LiveRecordingWebSocketHandler extends AbstractWebSocketHandler {
             }
             state.completed = true;
         }
+        log.info("Finalizing live recording session {} transcriptChars={}",
+                state.browserSession.getId(), textOrNull(complete, "fullTranscript") == null ? 0 : textOrNull(complete, "fullTranscript").length());
         try {
             closeWavOut(state);
             try (RandomAccessFile raf = new RandomAccessFile(state.tempFile.toFile(), "rw")) {
@@ -224,6 +226,7 @@ public class LiveRecordingWebSocketHandler extends AbstractWebSocketHandler {
 
             String storageKey = LIVE_RECORDINGS_PREFIX + UUID.randomUUID() + ".wav";
             r2Client.uploadFile(storageKey, state.tempFile, "audio/wav");
+            log.info("Uploaded live recording {} ({} bytes) for session {}", storageKey, state.pcmBytes, state.browserSession.getId());
 
             StoredFile savedFile = storedFileRepository.save(StoredFile.builder()
                     .originalFilename("live-recording.wav")
