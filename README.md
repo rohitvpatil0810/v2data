@@ -2,19 +2,26 @@
 
 [![GitHub Repo](https://img.shields.io/badge/GitHub-v2data-blue)](https://github.com/rohitvpatil0810/v2data)
 
-`v2data` is a Spring Boot application that allows users to **upload audio files**, **transcribe them**, and **generate
-structured notes**. It features **authentication and authorization**, secure file storage, and email verification.
+`v2data` is a Spring Boot application that allows users to **upload audio files** or **record live in the browser**,
+**transcribe them**, and **generate structured notes**. It features **authentication and authorization**, secure file
+storage, and email verification.
 
 ---
 
 ## Core Features
 
 - **Audio Upload** – Upload audio files for transcription.
+- **Live Recording** – Record in the browser with a live on-screen transcript. Audio streams over an authenticated
+  WebSocket (`POST /auth/live-ticket` issues a short-lived ticket; the socket connects at `/api/ws/live`) through the
+  backend to the transcriber's `/live` relay. On stop, the backend saves the recording to R2 and persists a completed
+  note with title, structured notes, and detected language. Worker address is configured with `LIVE_WORKER_URL`
+  (default `ws://localhost:8787/live`).
 - **Event-Driven Asynchronous Processing** – Audio transcription and notes generation are executed asynchronously using Spring Boot’s event-driven architecture, ensuring non-blocking request handling.
 - **Transcription & Notes Generation** – Uses
   the [v2data-transcriber](https://github.com/rohitvpatil0810/v2data-transcriber) project hosted on Cloudflare Workers,
   leveraging AI models:
-    - Speech-to-text: `@cf/openai/whisper-large-v3-turbo`
+    - Speech-to-text (uploaded files): `@cf/openai/whisper-large-v3-turbo`
+    - Speech-to-text (live recording): `@cf/deepgram/nova-3`
     - Text Generation: `@cf/meta/llama-4-scout-17b-16e-instruct`
     - [Workers AI Documentation](https://developers.cloudflare.com/workers-ai/)
 - **Authentication & Authorization** – Secure authentication using JWT-based access and refresh tokens (endpoints handle
@@ -165,7 +172,7 @@ for testing.
 
 Key dependencies include:
 
-* `spring-boot-starter-web`, `webflux`, `data-jpa`, `security`, `validation`, `mail`
+* `spring-boot-starter-web`, `webflux`, `data-jpa`, `security`, `validation`, `mail`, `websocket`
 * `AWS SDK v2` for S3 (Cloudflare R2)
 * `logstash-logback-encoder` for JSON logs
 * `jjwt` for JWT
