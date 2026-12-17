@@ -373,6 +373,15 @@ public class LiveRecordingWebSocketHandler extends AbstractWebSocketHandler {
         }
 
         @Override
+        public void onOpen(WebSocket webSocket) {
+            // JDK client sockets are demand-driven: without request(), only
+            // the first text message is delivered to onText and every later
+            // one (interims, finals, and the worker's final "complete") is
+            // held back indefinitely. Ask for all remaining messages.
+            webSocket.request(Long.MAX_VALUE);
+        }
+
+        @Override
         public CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean last) {
             synchronized (state) {
                 state.partialWorkerText.append(data);
