@@ -54,6 +54,10 @@ public class SecurityConfig {
                 .exceptionHandling(ex -> ex.authenticationEntryPoint(unauthorizedHandler))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/auth/**").permitAll()
+                        // Live socket upgrades carry a short-lived ticket (query param)
+                        // instead of an Authorization header; the handshake
+                        // interceptor authenticates it before the handler runs.
+                        .requestMatchers("/ws/live").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .anyRequest().authenticated()
                 )
